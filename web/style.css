@@ -250,6 +250,8 @@ select:focus { border-color: rgba(61, 220, 151, 0.55); }
 }
 .tag.cat { background: rgba(167, 139, 250, 0.14); color: var(--violet); }
 .tag.src { background: rgba(255,255,255,.05); color: var(--muted); }
+.tag.board { background: rgba(96, 165, 250, 0.12); color: #7db2f7; }
+.tag.price { background: var(--amber-dim); color: var(--amber); font-variant-numeric: tabular-nums; }
 .tag.new { background: var(--mint-dim); color: var(--mint); font-weight: 600; }
 .card h3 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; }
 .card h3 a:hover { color: var(--mint); }
@@ -315,6 +317,9 @@ select:focus { border-color: rgba(61, 220, 151, 0.55); }
   .brand h1 { font-size: 16px; }
   .brand .sub { display: none; }
   .actions .status { display: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; }
   .card { padding: 12px; gap: 10px; }
   .score { width: 44px; height: 44px; }
   .score span { font-size: 15px; }

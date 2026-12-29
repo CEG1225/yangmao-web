@@ -103,32 +103,81 @@ async fn fetch_linuxdo(client: &reqwest::Client) -> Result<Vec<RawItem>, String>
     Ok(out)
 }
 
+/// 线报酷开放 API 的公开分类流（别名, 板块名, 是否按「现金/羊毛关键词」过滤）
+const XB_BOARDS: &[(&str, &str, bool)] = &[
+    ("weibo", "微博线报", false),
+    ("haodan", "好单线报", false),
+    ("kanong", "卡农社区", true),
+    ("zuankeba", "赚客吧", true),
+    ("xinzuanba", "新赚吧", true),
+    ("xiaodigu", "小嘀咕", true),
+    ("mianfei", "免费赚钱中心", true),
+    ("iqnew", "爱Q生活网", true),
+    ("xiaodao", "小刀娱乐网", true),
+    ("huluxia", "葫芦侠三楼", true),
+];
+
 async fn fetch_xianbao(client: &reqwest::Client) -> Result<Vec<RawItem>, String> {
-    let xml = get_text(client, "https://new.xianbao.fun/feed.php").await?;
     let now = Utc::now().timestamp();
     let mut out = Vec::new();
-    for b in blocks(&xml, "item") {
-        let title = field(b, &["title"]).unwrap_or_default();
-        let link = field(b, &["link"]).unwrap_or_default();
-        let desc = field(b, &["description"]).unwrap_or_default();
-        let published_at = field(b, &["pubDate"]).and_then(|d| parse_date(&d)).unwrap_or(now);
-        if title.is_empty() || link.is_empty() {
-            continue;
+    let mut last_err: Option<String> = None;
+
+    for &(alias, board, cash_board) in XB_BOARDS {
+        let url = format!("https://new.xianbao.fun/api/v1/feed?cate={alias}&limit=20");
+        let body = match get_text(client, &url).await {
+            Ok(b) => b,
+            Err(e) => {
+                last_err = Some(format!("{board}: {e}"));
+                continue;
+            }
+        };
+        let v: Value = match serde_json::from_str(&body) {
+            Ok(v) => v,
+            Err(e) => {
+                last_err = Some(format!("{board}: JSON 解析失败 {e}"));
+                continue;
+            }
+        };
+        let items = v["data"]["items"].as_array().cloned().unwrap_or_default();
+        for it in items {
+            let title = it["title"].as_str().unwrap_or("").trim().to_string();
+            let link = it["url"].as_str().unwrap_or("").trim().to_string();
+            if title.is_empty() || link.is_empty() {
+                continue;
+            }
+            let content = it["content"].as_str().unwrap_or("").trim().to_string();
+            let text = format!("{title} {content}");
+            // 现金类板块（卡农/赚客吧/新赚吧/小嘀咕）聊天帖多，只保留命中羊毛关键词的
+            if cash_board && !is_cash_worthy(&text) {
+                continue;
+            }
+            // 提问帖 / 无效帖跳过
+            let tt = title.trim();
+            if tt.ends_with('?') || tt.ends_with('？') || tt.contains("怎么") {
+                continue;
+            }
+            let published_at = it["published_at"].as_i64().filter(|v| *v > 0).unwrap_or(now);
+            let price = it["price"].clone();
+            let author = it["author"].as_str().unwrap_or("").to_string();
+            let sub = it["category"]["name"].as_str().unwrap_or("").to_string();
+            let extra = json!({ "board": board, "sub": sub, "price": price, "author": author });
+            let summary = if content == title { String::new() } else { truncate_chars(&content, 200) };
+            out.push(RawItem {
+                title,
+                url: link,
+                summary,
+                published_at,
+                source: "xianbao",
+                source_name: "线报酷",
+                extra: Some(extra),
+            });
         }
-        // 线报酷里夹着提问帖，跳过
-        let tt = title.trim();
-        if tt.ends_with('?') || tt.ends_with('？') || tt.contains("怎么") {
-            continue;
+    }
+
+    if out.is_empty() {
+        if let Some(e) = last_err {
+            return Err(e);
         }
-        out.push(RawItem {
-            title,
-            url: link,
-            summary: truncate_chars(&desc, 200),
-            published_at,
-            source: "xianbao",
-            source_name: "线报酷",
-            extra: None,
-        });
     }
     Ok(out)
 }
@@ -291,11 +340,27 @@ const DEAL_KW: &[&str] = &[
     "免费", "白嫖", "羊毛", "限免", "折扣", "优惠", "特惠", "立减", "返现", "返利", "抽奖", "赠送",
     "领取", "0元", "零元", "试用", "福利", "半价", "低至", "特价", "便宜", "秒杀", "补贴", "红包",
     "兑换码", "促销", "首月", "免单", "大促", "买一送一", "限时", "活动", "送 ", "券", "额度",
+    "提现", "话费", "流量", "立减金", "体验金", "数币", "数字人民币", "还款", "开户", "金币",
 ];
 
 pub fn is_deal(text: &str) -> bool {
     let t = text.to_lowercase();
     DEAL_KW.iter().any(|k| t.contains(k))
+}
+
+/// 现金类板块（卡农/赚客吧/新赚吧/小嘀咕）的过滤：命中现金/羊毛词且不是「没毛/结束/拉闸」类无效帖
+pub fn is_cash_worthy(text: &str) -> bool {
+    let t = text.to_lowercase();
+    const NEG: &[&str] = &["没毛", "没活动", "结束了", "拉闸", "凉了", "黄了", "抢光", "跑路", "退群"];
+    if NEG.iter().any(|k| t.contains(k)) {
+        return false;
+    }
+    const KW: &[&str] = &[
+        "立减", "红包", "话费", "流量", "提现", "返现", "返利", "现金", "券", "免费", "领取",
+        "抽", "活动", "银行", "信用卡", "数币", "数字人民币", "还款", "权益", "羊毛", "福利",
+        "补贴", "优惠", "折扣", "1元", "0元", "5折", "送", "毛", "立返", "秒到", "到账", "积分",
+    ];
+    KW.iter().any(|k| t.contains(k))
 }
 
 // ---------- XML 工具 ----------

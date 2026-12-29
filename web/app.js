@@ -182,6 +182,15 @@
     }
   }
 
+  const boardBadge = (extra) =>
+    extra && extra.board ? `<span class="tag board">${esc(extra.board)}</span>` : '';
+
+  const priceBadge = (extra) => {
+    const p = extra ? Number(extra.price) : NaN;
+    if (!isFinite(p) || p <= 0) return '';
+    return `<span class="tag price">¥${p % 1 === 0 ? p : p.toFixed(2)}</span>`;
+  };
+
   function cardHtml(d) {
     const sc = Math.max(0, Math.min(100, d.score || 0));
     const cls = sc >= 80 ? 'hi' : sc >= 60 ? 'mid' : 'low';
@@ -193,6 +202,8 @@
         <div class="tags">
           <span class="tag cat">${esc(d.category_name || d.category)}</span>
           <span class="tag src">${esc(d.source_name || d.source)}</span>
+          ${boardBadge(d.extra)}
+          ${priceBadge(d.extra)}
           ${todayBadge}
         </div>
         <h3><a href="${safeUrl(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)}</a></h3>

@@ -122,9 +122,14 @@ async fn do_refresh(state: &Arc<AppState>) -> Result<Value, String> {
                 let n = items.len();
                 for it in items {
                     let uid = uid_of(it.source, &it.url, &it.title);
-                    let cat = classify::classify(&it.title, &it.summary);
-                    // 线报酷以商品好价为主，未命中分类时归到「购物 / 实物」
-                    let cat = if cat == "other" && it.source == "xianbao" { "shopping" } else { cat };
+                    // 线报酷「微博线报 / 好单线报」以商品好价为主，未命中分类时归到「购物 / 实物」
+                    let board = it
+                        .extra
+                        .as_ref()
+                        .and_then(|e| e.get("board"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let cat = classify::classify_with_board(&it.title, &it.summary, board);
                     let sc = classify::score(&it.title, &it.summary, it.source, it.published_at, now);
                     let extra = it.extra.as_ref().map(|v| v.to_string());
                     if let Err(e) = conn.execute(
@@ -401,6 +406,43 @@ async fn main() {
     conn.execute_batch(SCHEMA).expect("init schema");
 
     let last_refresh: i64 = get_meta(&conn, "last_refresh").and_then(|v| v.parse().ok()).unwrap_or(0);
+
+    // 维护模式：RECLASSIFY=1 时按当前规则重算所有条目的分类与分数后退出
+    if std::env::var("RECLASSIFY").map(|v| v != "0").unwrap_or(false) {
+        let now = Utc::now().timestamp();
+        let rows: Vec<(String, String, String, String, Option<String>, i64)> = {
+            let mut stmt = conn
+                .prepare("SELECT uid, title, summary, source, extra, published_at FROM deals")
+                .expect("prepare");
+            let mapped = stmt
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                        r.get::<_, String>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .expect("query");
+            mapped.filter_map(|r| r.ok()).collect()
+        };
+        let mut n = 0usize;
+        for (uid, title, summary, source, extra, published_at) in rows {
+            let board = extra
+                .as_deref()
+                .and_then(|e| serde_json::from_str::<Value>(e).ok())
+                .and_then(|v| v.get("board").and_then(|b| b.as_str()).map(|s| s.to_string()))
+                .unwrap_or_default();
+            let cat = classify::classify_with_board(&title, &summary, &board);
+            let sc = classify::score(&title, &summary, &source, published_at, now);
+            let _ = conn.execute("UPDATE deals SET category = ?1, score = ?2 WHERE uid = ?3", params![cat, sc, uid]);
+            n += 1;
+        }
+        println!("reclassified {n} rows");
+        return;
+    }
 
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
