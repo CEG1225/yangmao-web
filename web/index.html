@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>全网羊毛情报监控 · ym.151379.xyz</title>
+  <meta name="description" content="每 6 小时自动汇总 LINUX DO、线报酷、V2EX、NodeSeek、小众软件、GamerPower 的免费额度、限免、折扣与福利情报。">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=20261229a">
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🐑</div>
+      <div>
+        <h1>全网羊毛情报监控</h1>
+        <p class="sub">ym.151379.xyz · 每 <span id="refreshHours">6</span> 小时自动更新</p>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="status" id="status">加载中…</span>
+      <button class="btn ghost" id="refreshBtn" type="button">↻ 立即刷新</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats">
+    <div class="stat"><div class="stat-num" id="statTotal">–</div><div class="stat-label">累计收录</div></div>
+    <div class="stat"><div class="stat-num accent" id="statToday">–</div><div class="stat-label">今日新增</div></div>
+    <div class="stat"><div class="stat-num amber" id="stat24">–</div><div class="stat-label">24 小时内更新</div></div>
+    <div class="stat"><div class="stat-num" id="statSrc">–</div><div class="stat-label">情报来源</div></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="tabs" id="tabs"></div>
+    <div class="controls">
+      <div class="search-wrap">
+        <span class="search-ico">⌕</span>
+        <input id="search" type="search" placeholder="搜索标题 / 关键词，如 GPT、域名、会员…" autocomplete="off">
+      </div>
+      <select id="sort" aria-label="排序">
+        <option value="latest">最新发布</option>
+        <option value="score">价值排行</option>
+      </select>
+      <select id="hours" aria-label="时间范围">
+        <option value="0">全部时间</option>
+        <option value="24">24 小时内</option>
+        <option value="72">3 天内</option>
+        <option value="168">7 天内</option>
+      </select>
+    </div>
+    <div class="sources" id="sources"></div>
+  </div>
+
+  <main id="list" class="list"></main>
+  <div class="more-wrap" id="moreWrap" hidden>
+    <button class="btn more" id="moreBtn" type="button">加载更多</button>
+  </div>
+
+  <footer class="foot">
+    <p>数据来自公开信息源（LINUX DO 福利羊毛 · 线报酷 · V2EX · NodeSeek · 小众软件 · GamerPower），仅作信息聚合，请以官方页面为准。</p>
+    <p class="foot-tip">提示：优惠活动可能随时失效或被风控，参与前请自行核实。</p>
+  </footer>
+
+  <script src="/app.js?v=20261229a"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[package]
+name = "yangmao-web"
+version = "0.1.0"
+edition = "2021"
+description = "全网羊毛情报监控 · ym.151379.xyz（Rust axum + SQLite）"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "http2"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = "0.10"
+chrono = "0.4"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
