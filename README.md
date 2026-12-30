@@ -2,7 +2,7 @@
 
 一个自托管的「全网羊毛 / 线报 / 免费额度」情报聚合站：后端每 6 小时自动抓取公开信息源，去重、分类、打分，前端以「最新 / 价值排行 / 分类 / 来源」多维度展示。
 
-- 在线地址：<https://ym.151379.xyz>
+- 访问地址（局域网）：<http://192.168.6.2:8097>
 - 技术栈：Rust（axum + rusqlite + reqwest）+ 原生 HTML/CSS/JS（无构建步骤）
 - 数据存储：单文件 SQLite（`data/yangmao.db`）
 
@@ -58,15 +58,13 @@ cargo build --release
 ## 部署（本机实际用法）
 
 ```bash
-# 1. systemd 常驻
+# systemd 常驻，监听 0.0.0.0:8097，局域网直接访问 http://192.168.6.2:8097
 systemctl enable --now yangmao-web        # unit: /etc/systemd/system/yangmao-web.service
-
-# 2. Cloudflare Tunnel 暴露到 ym.151379.xyz（cloudflared 常驻）
-systemctl enable --now cloudflared-ym     # token 方式，ingress: ym.151379.xyz -> http://127.0.0.1:8097
 ```
 
-- DNS：`ym.151379.xyz` 为 CNAME → `<tunnel-id>.cfargotunnel.com`（Cloudflare 代理，橙云）。
-- 日志：`journalctl -u yangmao-web -f`、`journalctl -u cloudflared-ym -f`。
+- 不再做公网暴露：Cloudflare Tunnel（`cloudflared-ym`）、对应 DNS 记录 `ym.151379.xyz` 均已删除。
+- 如以后要重新公网访问，可再建隧道/反代；当前仅内网。
+- 日志：`journalctl -u yangmao-web -f`。
 
 ## 说明
 
